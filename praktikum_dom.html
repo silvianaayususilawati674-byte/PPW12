@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Praktikum 12 - JavaScript DOM</title>
+  <style>
+    :root {
+      --pale-oak-light: #EDEAE2;
+      --pale-oak: #DDD9CE;
+      --espresso: #3C2415;
+      --error-tone: #9B2C2C;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background-color: var(--espresso);
+      color: var(--espresso);
+    }
+
+    .kotak {
+      width: 350px;
+      padding: 30px;
+      background-color: var(--pale-oak);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Supaya atribut hidden tetap bekerja pada .kotak */
+    .kotak[hidden],
+    [hidden] {
+      display: none;
+    }
+
+    h2 {
+      text-align: center;
+      margin-top: 0;
+    }
+
+    label {
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin: 5px 0 15px 0;
+      border: 1px solid var(--espresso);
+      border-radius: 8px;
+      font-size: 14px;
+      background-color: var(--pale-oak-light);
+      color: var(--espresso);
+    }
+
+    input:focus {
+      outline: none;
+      box-shadow: 0 0 0 2px rgba(60, 36, 21, 0.3);
+    }
+
+    input[aria-invalid="true"] {
+      border-color: var(--error-tone);
+    }
+
+    button {
+      width: 100%;
+      padding: 11px;
+      border: none;
+      border-radius: 8px;
+      background-color: var(--espresso);
+      color: var(--pale-oak-light);
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .tombol-keluar {
+      margin-top: 10px;
+      background-color: transparent;
+      color: var(--espresso);
+      border: 1px solid var(--espresso);
+    }
+
+    .sapaan {
+      text-align: center;
+      margin-top: -10px;
+    }
+
+    .pesan {
+      margin: 15px 0 0 0;
+      padding: 10px;
+      text-align: center;
+      border-radius: 8px;
+      background-color: var(--pale-oak-light);
+    }
+
+    .pesan.is-error {
+      color: var(--error-tone);
+      border: 1px solid var(--error-tone);
+    }
+
+    .hasil {
+      margin-top: 15px;
+      padding: 10px;
+      text-align: center;
+      border-radius: 8px;
+      background-color: var(--pale-oak-light);
+      border: 1px solid var(--espresso);
+    }
+
+    .hasil p {
+      margin: 8px 0;
+    }
+
+    .hasil.rendah {
+      color: var(--error-tone);
+      border-color: var(--error-tone);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HALAMAN 1: LOGIN -->
+  <div class="kotak" id="halamanLogin">
+    <h2>Login</h2>
+    <form id="loginForm" novalidate>
+      <label for="username">Username</label>
+      <input type="text" id="username" placeholder="Masukkan username" autocomplete="username">
+
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="Masukkan password" autocomplete="current-password">
+
+      <button type="submit" id="btnLogin">Login</button>
+    </form>
+    <p id="loginMessage" class="pesan" role="status" hidden></p>
+  </div>
+
+  <!-- HALAMAN 2: HITUNG NILAI AKHIR (disembunyikan dulu) -->
+  <div class="kotak" id="halamanNilai" hidden>
+    <h2>Hitung Nilai Akhir</h2>
+    <p id="sapaan" class="sapaan"></p>
+
+    <form id="gradeForm" novalidate>
+      <label for="nilaiTugas">Nilai Tugas (30%)</label>
+      <input type="number" id="nilaiTugas" min="0" max="100" step="any" placeholder="0 - 100">
+
+      <label for="nilaiUts">Nilai UTS (30%)</label>
+      <input type="number" id="nilaiUts" min="0" max="100" step="any" placeholder="0 - 100">
+
+      <label for="nilaiUas">Nilai UAS (40%)</label>
+      <input type="number" id="nilaiUas" min="0" max="100" step="any" placeholder="0 - 100">
+
+      <button type="submit" id="btnHitung">Hitung</button>
+    </form>
+
+    <p id="gradeError" class="pesan" role="alert" hidden></p>
+
+    <div id="gradeResult" class="hasil" hidden>
+      <p>Nilai Akhir: <b id="hasilAkhir">-</b></p>
+      <p>Grade: <b id="hasilGrade">-</b></p>
+    </div>
+
+    <button type="button" id="btnLogout" class="tombol-keluar">Logout</button>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. SELEKSI ELEMEN DOM
+    // ==========================================
+
+    // Halaman
+    const halamanLogin = document.getElementById("halamanLogin");
+    const halamanNilai = document.getElementById("halamanNilai");
+
+    // Form Login
+    const loginForm = document.getElementById("loginForm");
+    const usernameInput = document.getElementById("username");
+    const passwordInput = document.getElementById("password");
+    const loginMessage = document.getElementById("loginMessage");
+    const sapaan = document.getElementById("sapaan");
+
+    // Kalkulator Nilai
+    const gradeForm = document.getElementById("gradeForm");
+    const nilaiTugasInput = document.getElementById("nilaiTugas");
+    const nilaiUtsInput = document.getElementById("nilaiUts");
+    const nilaiUasInput = document.getElementById("nilaiUas");
+    const gradeError = document.getElementById("gradeError");
+    const gradeResult = document.getElementById("gradeResult");
+    const hasilAkhir = document.getElementById("hasilAkhir");
+    const hasilGrade = document.getElementById("hasilGrade");
+    const btnLogout = document.getElementById("btnLogout");
+
+    // ==========================================
+    // 2. FITUR FORM LOGIN
+    // ==========================================
+
+    const AKUN_CONTOH = {
+      username: "mahasiswa",
+      password: "12345",
+    };
+
+    loginForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+
+      // Reset status sebelumnya
+      usernameInput.removeAttribute("aria-invalid");
+      passwordInput.removeAttribute("aria-invalid");
+      loginMessage.classList.remove("is-error");
+
+      // Input kosong
+      if (username === "" || password === "") {
+        if (username === "") {
+          usernameInput.setAttribute("aria-invalid", "true");
+        }
+        if (password === "") {
+          passwordInput.setAttribute("aria-invalid", "true");
+        }
+        loginMessage.textContent = "Username dan password tidak boleh kosong.";
+        loginMessage.classList.add("is-error");
+        loginMessage.removeAttribute("hidden");
+        return;
+      }
+
+      // Cek username dan password
+      if (username === AKUN_CONTOH.username && password === AKUN_CONTOH.password) {
+        // Login berhasil: sembunyikan halaman login, tampilkan halaman nilai
+        sapaan.textContent = "Selamat datang, " + username + "!";
+        halamanLogin.setAttribute("hidden", "");
+        halamanNilai.removeAttribute("hidden");
+      } else {
+        usernameInput.setAttribute("aria-invalid", "true");
+        passwordInput.setAttribute("aria-invalid", "true");
+        loginMessage.textContent = "Username atau password salah.";
+        loginMessage.classList.add("is-error");
+        loginMessage.removeAttribute("hidden");
+      }
+    });
+
+    // ==========================================
+    // 3. FITUR HITUNG NILAI AKHIR
+    // ==========================================
+
+    function validasiNilai(inputEl) {
+      const teks = inputEl.value.trim();
+      if (teks === "") {
+        return { valid: false, value: null };
+      }
+      const angka = Number(teks);
+      if (Number.isNaN(angka) || angka < 0 || angka > 100) {
+        return { valid: false, value: null };
+      }
+      return { valid: true, value: angka };
+    }
+
+    function tentukanGrade(nilaiAkhir) {
+      if (nilaiAkhir >= 85) {
+        return "A (Sangat Baik)";
+      } else if (nilaiAkhir >= 75) {
+        return "B (Baik)";
+      } else if (nilaiAkhir >= 60) {
+        return "C (Cukup)";
+      } else if (nilaiAkhir >= 45) {
+        return "D (Kurang)";
+      }
+      return "E (Tidak Lulus)";
+    }
+
+    gradeForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+
+      const cekTugas = validasiNilai(nilaiTugasInput);
+      const cekUts = validasiNilai(nilaiUtsInput);
+      const cekUas = validasiNilai(nilaiUasInput);
+
+      const daftarCek = [
+        { input: nilaiTugasInput, hasil: cekTugas },
+        { input: nilaiUtsInput, hasil: cekUts },
+        { input: nilaiUasInput, hasil: cekUas },
+      ];
+
+      let semuaValid = true;
+      for (let i = 0; i < daftarCek.length; i++) {
+        if (!daftarCek[i].hasil.valid) {
+          daftarCek[i].input.setAttribute("aria-invalid", "true");
+          semuaValid = false;
+        } else {
+          daftarCek[i].input.removeAttribute("aria-invalid");
+        }
+      }
+
+      // Ada nilai yang kosong atau di luar 0-100
+      if (!semuaValid) {
+        gradeError.textContent = "Harap isi seluruh nilai dengan angka dari 0 sampai 100.";
+        gradeError.classList.add("is-error");
+        gradeError.removeAttribute("hidden");
+        gradeResult.setAttribute("hidden", "");
+        return;
+      }
+
+      gradeError.setAttribute("hidden", "");
+
+      // Rumus: Nilai Akhir = (Tugas x 30%) + (UTS x 30%) + (UAS x 40%)
+      const nilaiAkhir = cekTugas.value * 0.3 + cekUts.value * 0.3 + cekUas.value * 0.4;
+      const grade = tentukanGrade(nilaiAkhir);
+
+      hasilAkhir.textContent = nilaiAkhir.toFixed(2);
+      hasilGrade.textContent = grade;
+
+      // Grade D dan E diberi warna merah lewat class
+      gradeResult.classList.remove("rendah");
+      if (nilaiAkhir < 60) {
+        gradeResult.classList.add("rendah");
+      }
+      gradeResult.removeAttribute("hidden");
+    });
+
+    // ==========================================
+    // 4. LOGOUT
+    // ==========================================
+
+    btnLogout.addEventListener("click", function () {
+      loginForm.reset();
+      gradeForm.reset();
+      loginMessage.setAttribute("hidden", "");
+      usernameInput.removeAttribute("aria-invalid");
+      passwordInput.removeAttribute("aria-invalid");
+      gradeError.setAttribute("hidden", "");
+      gradeResult.setAttribute("hidden", "");
+
+      halamanNilai.setAttribute("hidden", "");
+      halamanLogin.removeAttribute("hidden");
+    });
+  </script>
+</body>
+</html>
